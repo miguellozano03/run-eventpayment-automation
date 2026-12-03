@@ -16,8 +16,8 @@ class RegistrationCreate(BaseModel):
 
     blood_type: str
     eps: str
-    emergency_contact_name: str | None
-    emergency_contact_phone: str | None
+    emergency_contact_name: str | None = None
+    emergency_contact_phone: str | None = None
 
     # Registration
     tshirt_size: str
