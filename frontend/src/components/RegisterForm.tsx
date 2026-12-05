@@ -1,5 +1,6 @@
 import { forwardRef, type InputHTMLAttributes } from "react";
 import { useForm, type SubmitHandler } from "react-hook-form";
+import { useNavigate } from "@tanstack/react-router";
 
 const inputClassName =
   "w-full min-w-0 rounded-sm border border-gray-400 px-2 py-1.5";
@@ -60,6 +61,7 @@ export default function RegisterForm() {
       category: "FIVE_K",
     },
   });
+  const navigate = useNavigate();
 
   const onSubmit: SubmitHandler<RegisterFormValues> = async (data) => {
     const payload = {
@@ -67,12 +69,22 @@ export default function RegisterForm() {
       emergency_contact_name: data.emergency_contact_name || null,
       emergency_contact_phone: data.emergency_contact_phone || null,
     };
-    const response = await fetch("http://127.0.0.1:8000/registrations", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    console.log(response);
+    try {
+      const response = await fetch("http://127.0.0.1:8000/registrations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        console.error("Registration failed ", error);
+        return;
+      }
+      await navigate({ to: "/successful" });
+    } catch (error) {
+      console.error("Request failed: ", error);
+    }
   };
 
   return (
