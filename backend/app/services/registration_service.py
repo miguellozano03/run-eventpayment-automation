@@ -1,11 +1,16 @@
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
-from app.repositories.registration_repo import RegistrationRepository
-from app.models import Registration, RaceCategoryCode
-from app.schemas import RegistrationCreate
-from app.config import settings
 
-# Notas: Evitar los duplicados de usaurios, no verifica si el usuario ya se registro.
-# No verifica si se hizo un pago, tampoco integra los pagos todavía, y tampoco verifica si se acabaron los cupos
+from app.config import settings
+from app.exceptions import (
+    RunnerAlreadyExistsException,
+    UnsupportedRaceCategoryException,
+)
+from app.models import RaceCategoryCode, Registration
+from app.repositories.registration_repo import RegistrationRepository
+from app.schemas import RegistrationCreate
+
+
 class RegistrationService:
     def __init__(self, db: Session) -> None:
         self.db = db
@@ -14,7 +19,10 @@ class RegistrationService:
     def create_registration(self, payload: RegistrationCreate) -> Registration:
         runner = self.repo.get_runner_by_document(payload.document_id)
 
-        if runner is None:
+        if runner is not None:
+            raise RunnerAlreadyExistsException("Runner already exists in the database")
+
+        try:
             runner = self.repo.create_runner(
                 {
                     "firstname": payload.firstname,
@@ -26,30 +34,33 @@ class RegistrationService:
                 }
             )
 
-        self.repo.upsert_information_info(
-            runner_id=runner.id,
-            data={
-                "blood_type": payload.blood_type,
-                "eps": payload.eps,
-                "emergency_contact_name": payload.emergency_contact_name,
-                "emergency_contact_phone": payload.emergency_contact_phone
-            }
-        )
+            self.repo.upsert_information_info(
+                runner_id=runner.id,
+                data={
+                    "blood_type": payload.blood_type,
+                    "eps": payload.eps,
+                    "emergency_contact_name": payload.emergency_contact_name,
+                    "emergency_contact_phone": payload.emergency_contact_phone,
+                },
+            )
 
-        if payload.category == RaceCategoryCode.FIVE_K:
-            amount_to_cop = settings.PRICE_5K_COP
-        elif payload.category == RaceCategoryCode.TEN_K:
-            amount_to_cop = settings.PRICE_10k_COP
-        else:
-            raise Exception("Unsupported race category")
+            if payload.category == RaceCategoryCode.FIVE_K:
+                amount_to_cop = settings.PRICE_5K_COP
+            elif payload.category == RaceCategoryCode.TEN_K:
+                amount_to_cop = settings.PRICE_10K_COP
+            else:
+                raise UnsupportedRaceCategoryException("Select a valid race category")
 
-        registration = self.repo.create_registration(
-            runner_id=runner.id,
-            category=payload.category,
-            amount_in_cop=amount_to_cop,
-            tshirt_size=payload.tshirt_size
-        )
+            registration = self.repo.create_registration(
+                runner_id=runner.id,
+                category=payload.category,
+                amount_in_cop=amount_to_cop,
+                tshirt_size=payload.tshirt_size,
+            )
 
-        self.db.commit()
-        self.db.refresh(registration)
-        return registration
+            self.db.commit()
+            self.db.refresh(registration)
+            return registration
+        except SQLAlchemyError:
+            self.db.rollback()
+            raise

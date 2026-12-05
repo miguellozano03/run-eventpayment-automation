@@ -1,9 +1,12 @@
-from datetime import datetime, date
-from pydantic import BaseModel, EmailStr,  ConfigDict
+from datetime import date, datetime
+
+from pydantic import BaseModel, ConfigDict, EmailStr
+
 from app.models import RaceCategoryCode, RegistrationStatus
 
+
 class RegistrationCreate(BaseModel):
-    #Runner Info
+    # Runner Info
 
     firstname: str
     lastname: str
@@ -23,6 +26,7 @@ class RegistrationCreate(BaseModel):
     tshirt_size: str
     category: RaceCategoryCode
 
+
 class RegistrationResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -34,3 +38,17 @@ class RegistrationResponse(BaseModel):
     bib_number: int | None = None
     status: RegistrationStatus
     created_at: datetime | None = None
+
+
+class RegistrationWebhookPayload(BaseModel):
+    registration_id: int
+    runner_id: int
+    firstname: str
+    lastname: str
+    document_id: str
+    phone_number: str
+    email: str
+    category: str
+    amount_in_cop: int
+    tshirt_size: str
+    status: RegistrationStatus

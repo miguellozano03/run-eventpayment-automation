@@ -1,10 +1,9 @@
+from app.config import settings
+from app.database import engine
+from app.models import Base
+from app.routers.registration import router as registrations_router
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-
-from app.database import engine
-from app.config import settings
-from app.models import Base
-from routers.registration import router as registrations_router
 
 Base.metadata.create_all(bind=engine)
 
